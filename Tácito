@@ -1,0 +1,621 @@
+--[[
+  Tácito Hub - ADMIN Panel
+  Prefixo: ;
+  Dono: poathecat123
+  Sub-Dono: poathecat5
+  Jogo: Brookhaven RP
+]]
+
+-- Carrega WindUI
+local WindUI = loadstring(game:HttpGet("https://github.com/Footagesus/WindUI/releases/latest/download/main.lua"))()
+local Players = game:GetService("Players")
+local RunService = game:GetService("RunService")
+local TweenService = game:GetService("TweenService")
+local Debris = game:GetService("Debris")
+local TextChatService = game:GetService("TextChatService")
+local LocalPlayer = Players.LocalPlayer
+
+-- Configurações
+getgenv().HubOwner = "poathecat123"
+getgenv().SubOwner = "poathecat5"
+getgenv().Autorizados = {
+    ["poathecat123"] = "👑 Dono",
+    ["poathecat5"] = "⭐ Sub-Dono"
+}
+getgenv().JogadoresAtivos = {}
+JogadoresAtivos[LocalPlayer.Name:lower()] = true
+
+-- Variáveis para jail
+local jaulas = {}
+local jailConnections = {}
+local playerOriginalSpeed = {}
+
+-- Função para obter lista de jogadores
+local function getPlayersList()
+    local lista = {}
+    for _, plr in pairs(Players:GetPlayers()) do
+        if plr ~= LocalPlayer then
+            table.insert(lista, plr.Name)
+        end
+    end
+    return lista
+end
+
+-- Funções de comandos
+local function KickPlayer(targetName)
+    local target = Players:FindFirstChild(targetName)
+    if target then
+        target:Kick("Você foi expulso por um moderador.")
+    end
+end
+
+local function KillPlayer(targetName)
+    local target = Players:FindFirstChild(targetName)
+    if target and target.Character then
+        local humanoid = target.Character:FindFirstChildOfClass("Humanoid")
+        if humanoid then humanoid.Health = 0 end
+    end
+end
+
+local function FlingPlayer(targetName)
+    local target = Players:FindFirstChild(targetName)
+    if target and target.Character then
+        local root = target.Character:FindFirstChild("HumanoidRootPart")
+        if root then
+            local tween = TweenService:Create(root, TweenInfo.new(1, Enum.EasingStyle.Linear), { CFrame = CFrame.new(0, 100000, 0) })
+            tween:Play()
+        end
+    end
+end
+
+local function FreezePlayer(targetName)
+    local target = Players:FindFirstChild(targetName)
+    if target and target.Character then
+        local humanoid = target.Character:FindFirstChildOfClass("Humanoid")
+        if humanoid then
+            playerOriginalSpeed[targetName] = humanoid.WalkSpeed
+            humanoid.WalkSpeed = 0
+        end
+    end
+end
+
+local function UnfreezePlayer(targetName)
+    local target = Players:FindFirstChild(targetName)
+    if target and target.Character then
+        local humanoid = target.Character:FindFirstChildOfClass("Humanoid")
+        if humanoid and playerOriginalSpeed[targetName] then
+            humanoid.WalkSpeed = playerOriginalSpeed[targetName]
+            playerOriginalSpeed[targetName] = nil
+        end
+    end
+end
+
+local function JailPlayer(targetName)
+    local target = Players:FindFirstChild(targetName)
+    if target and target.Character then
+        local root = target.Character:FindFirstChild("HumanoidRootPart")
+        if root then
+            local pos = root.Position
+            jaulas[targetName] = {}
+            local color = Color3.fromRGB(255, 140, 0)
+            
+            local function part(cf, s)
+                local p = Instance.new("Part")
+                p.Anchored = true
+                p.Size = s
+                p.CFrame = cf
+                p.Transparency = 0.5
+                p.Color = color
+                p.Parent = workspace
+                table.insert(jaulas[targetName], p)
+            end
+            
+            part(CFrame.new(pos + Vector3.new(5, 0, 0)), Vector3.new(1, 10, 10))
+            part(CFrame.new(pos + Vector3.new(-5, 0, 0)), Vector3.new(1, 10, 10))
+            part(CFrame.new(pos + Vector3.new(0, 0, 5)), Vector3.new(10, 10, 1))
+            part(CFrame.new(pos + Vector3.new(0, 0, -5)), Vector3.new(10, 10, 1))
+            part(CFrame.new(pos + Vector3.new(0, 5, 0)), Vector3.new(10, 1, 10))
+            part(CFrame.new(pos + Vector3.new(0, -5, 0)), Vector3.new(10, 1, 10))
+            
+            jailConnections[targetName] = RunService.Heartbeat:Connect(function()
+                if target.Character and root then
+                    if (root.Position - pos).Magnitude > 5 then
+                        root.CFrame = CFrame.new(pos)
+                    end
+                end
+            end)
+        end
+    end
+end
+
+local function UnjailPlayer(targetName)
+    if jaulas[targetName] then
+        for _, part in pairs(jaulas[targetName]) do
+            part:Destroy()
+        end
+        jaulas[targetName] = nil
+        if jailConnections[targetName] then
+            jailConnections[targetName]:Disconnect()
+            jailConnections[targetName] = nil
+        end
+    end
+end
+
+local function ExplodirPlayer(targetName)
+    local target = Players:FindFirstChild(targetName)
+    if target and target.Character then
+        local humanoidRootPart = target.Character:FindFirstChild("HumanoidRootPart")
+        if not humanoidRootPart then return end
+        local explosion = Instance.new("Explosion")
+        explosion.Position = humanoidRootPart.Position
+        explosion.BlastPressure = 500000
+        explosion.BlastRadius = 10
+        explosion.DestroyJointRadiusPercent = 0
+        explosion.Parent = workspace
+        for i = 1, 8 do
+            local part = Instance.new("Part")
+            part.Size = Vector3.new(2, 2, 2)
+            part.Position = humanoidRootPart.Position + Vector3.new(math.random(-8,8), math.random(0,12), math.random(-8,8))
+            part.Anchored = false; part.CanCollide = false
+            part.Material = Enum.Material.Neon
+            part.Color = Color3.fromRGB(100, 100, 255)
+            part.Parent = workspace
+            local bv = Instance.new("BodyVelocity")
+            bv.Velocity = Vector3.new(math.random(-80,80), math.random(30,100), math.random(-80,80))
+            bv.MaxForce = Vector3.new(1e5,1e5,1e5)
+            bv.Parent = part
+            Debris:AddItem(part, 3)
+        end
+        local humanoid = target.Character:FindFirstChildOfClass("Humanoid")
+        if humanoid then humanoid.Health = 0 end
+    end
+end
+
+local function BringPlayer(targetName)
+    local target = Players:FindFirstChild(targetName)
+    if target and target.Character then
+        local root = target.Character:FindFirstChild("HumanoidRootPart")
+        if root and LocalPlayer.Character and LocalPlayer.Character:FindFirstChild("HumanoidRootPart") then
+            root.CFrame = LocalPlayer.Character.HumanoidRootPart.CFrame * CFrame.new(0, 0, -3)
+        end
+    end
+end
+
+local function BackroomsPlayer(targetName)
+    local target = Players:FindFirstChild(targetName)
+    if target then
+        task.spawn(function()
+            local screenGui = Instance.new("ScreenGui")
+            screenGui.Name = "BackroomsBlackout"
+            screenGui.DisplayOrder = 9999
+            screenGui.IgnoreGuiInset = true
+            screenGui.ResetOnSpawn = false
+            screenGui.Parent = target:WaitForChild("PlayerGui")
+            local blackFrame = Instance.new("Frame", screenGui)
+            blackFrame.Size = UDim2.fromScale(1, 1)
+            blackFrame.BackgroundColor3 = Color3.new(0, 0, 0)
+            blackFrame.BackgroundTransparency = 1
+            blackFrame.BorderSizePixel = 0
+            TweenService:Create(blackFrame, TweenInfo.new(0.5), { BackgroundTransparency = 0 }):Play()
+            task.wait(2)
+            local mapID = 10581711055
+            local mapa = game:GetObjects("rbxassetid://" .. mapID)[1]
+            if mapa then
+                mapa.Parent = workspace
+                mapa.PrimaryPart = mapa.PrimaryPart or mapa:FindFirstChildWhichIsA("BasePart")
+                if mapa.PrimaryPart then mapa:SetPrimaryPartCFrame(CFrame.new(0, 10000, 0)) end
+            end
+            if target.Character and target.Character:FindFirstChild("HumanoidRootPart") then
+                target.Character:MoveTo(Vector3.new(59, 9996, 19))
+            end
+            TweenService:Create(blackFrame, TweenInfo.new(0.5), { BackgroundTransparency = 1 }):Play()
+            task.wait(0.6)
+            screenGui:Destroy()
+        end)
+    end
+end
+
+local function CoolKiddAvatar(targetName)
+    local target = Players:FindFirstChild(targetName)
+    if target and target.Character then
+        local char = target.Character
+        -- Remove roupas atuais
+        for _, v in pairs(char:GetChildren()) do
+            if v:IsA("Accessory") or v:IsA("Shirt") or v:IsA("Pants") then
+                v:Destroy()
+            end
+        end
+        -- Define corpo quadrado (usando parte)
+        local torso = char:FindFirstChild("Torso") or char:FindFirstChild("UpperTorso")
+        if torso then
+            local cube = Instance.new("Part")
+            cube.Size = Vector3.new(4, 4, 4)
+            cube.Position = torso.Position
+            cube.Anchored = true
+            cube.CanCollide = false
+            cube.BrickColor = BrickColor.new("Bright red")
+            cube.Parent = char
+            local weld = Instance.new("Weld")
+            weld.Part0 = torso
+            weld.Part1 = cube
+            weld.C0 = CFrame.new()
+            weld.C1 = CFrame.new()
+            weld.Parent = cube
+            torso.Transparency = 1
+            local head = char:FindFirstChild("Head")
+            if head then head.BrickColor = BrickColor.new("Bright red") end
+        end
+        pcall(function()
+            local shirt = Instance.new("Shirt")
+            shirt.ShirtTemplate = "rbxassetid://1107712346"
+            shirt.Parent = char
+        end)
+    end
+end
+
+-- Sistema de chat próprio (só funciona entre usuários do script)
+local function SendChatMessage(msg)
+    pcall(function()
+        local channel = TextChatService.TextChannels:FindFirstChild("RBXGeneral")
+        if channel then
+            channel:SendAsync(msg)
+        end
+    end)
+end
+
+-- Comando de verificação
+local function VerificarUsuarios()
+    pcall(function()
+        local randomNumber = math.random(1000, 9999)
+        local msg = "tácito_" .. randomNumber
+        SendChatMessage(msg)
+    end)
+end
+
+-- Criação da interface WindUI
+local Window = WindUI:CreateWindow({
+    Title = "Tácito Hub - ADMIN",
+    Icon = "rbxassetid://7734143134",
+    Author = "poathecat123",
+    Folder = "TacitoHub",
+    Size = UDim2.fromOffset(600, 500),
+    Theme = {
+        Accent = Color3.fromRGB(255, 0, 0),
+        Background = Color3.fromRGB(0, 0, 0),
+        Glow = Color3.fromRGB(255, 0, 0)
+    }
+})
+
+-- Aba Commands
+local CommandsTab = Window:CreateTab({
+    Name = "Commands",
+    Icon = "rbxassetid://7072725342"
+})
+
+local TargetName = nil
+local PlayersList = getPlayersList()
+
+local Dropdown = CommandsTab:Dropdown({
+    Title = "Selecionar Jogador",
+    Values = PlayersList,
+    Value = "",
+    Callback = function(opt) TargetName = opt end
+})
+
+-- Atualizar dropdown quando jogadores entrarem/saírem
+Players.PlayerAdded:Connect(function()
+    Dropdown:SetValues(getPlayersList())
+end)
+Players.PlayerRemoving:Connect(function()
+    Dropdown:SetValues(getPlayersList())
+end)
+
+-- Linha de comandos
+local Line1 = CommandsTab:Line()
+local Line2 = CommandsTab:Line()
+
+CommandsTab:Button({
+    Title = "Kick",
+    Description = "Expulsa o jogador",
+    Callback = function()
+        if TargetName then
+            SendChatMessage(";kick " .. TargetName)
+            KickPlayer(TargetName)
+        end
+    end
+})
+
+CommandsTab:Button({
+    Title = "Kill",
+    Description = "Mata o jogador",
+    Callback = function()
+        if TargetName then
+            SendChatMessage(";kill " .. TargetName)
+            KillPlayer(TargetName)
+        end
+    end
+})
+
+CommandsTab:Button({
+    Title = "Fling",
+    Description = "Joga o jogador para o alto",
+    Callback = function()
+        if TargetName then
+            SendChatMessage(";fling " .. TargetName)
+            FlingPlayer(TargetName)
+        end
+    end
+})
+
+CommandsTab:Button({
+    Title = "Freeze",
+    Description = "Congela o jogador",
+    Callback = function()
+        if TargetName then
+            SendChatMessage(";freeze " .. TargetName)
+            FreezePlayer(TargetName)
+        end
+    end
+})
+
+CommandsTab:Button({
+    Title = "Unfreeze",
+    Description = "Descongela o jogador",
+    Callback = function()
+        if TargetName then
+            SendChatMessage(";unfreeze " .. TargetName)
+            UnfreezePlayer(TargetName)
+        end
+    end
+})
+
+CommandsTab:Button({
+    Title = "Jail",
+    Description = "Prende o jogador em uma jaula",
+    Callback = function()
+        if TargetName then
+            SendChatMessage(";jail " .. TargetName)
+            JailPlayer(TargetName)
+        end
+    end
+})
+
+CommandsTab:Button({
+    Title = "Unjail",
+    Description = "Liberta o jogador da jaula",
+    Callback = function()
+        if TargetName then
+            SendChatMessage(";unjail " .. TargetName)
+            UnjailPlayer(TargetName)
+        end
+    end
+})
+
+CommandsTab:Button({
+    Title = "Explode",
+    Description = "Explode o jogador",
+    Callback = function()
+        if TargetName then
+            SendChatMessage(";explode " .. TargetName)
+            ExplodirPlayer(TargetName)
+        end
+    end
+})
+
+CommandsTab:Button({
+    Title = "Bring",
+    Description = "Traz o jogador até você",
+    Callback = function()
+        if TargetName then
+            SendChatMessage(";bring " .. TargetName)
+            BringPlayer(TargetName)
+        end
+    end
+})
+
+CommandsTab:Button({
+    Title = "Backrooms",
+    Description = "Envia o jogador para as Backrooms",
+    Callback = function()
+        if TargetName then
+            SendChatMessage(";backrooms " .. TargetName)
+            BackroomsPlayer(TargetName)
+        end
+    end
+})
+
+CommandsTab:Button({
+    Title = "CoolKidd Avatar",
+    Description = "Transforma o jogador no avatar CoolKidd",
+    Callback = function()
+        if TargetName then
+            SendChatMessage(";coolkidd " .. TargetName)
+            CoolKiddAvatar(TargetName)
+        end
+    end
+})
+
+-- Aba Avatar
+local AvatarTab = Window:CreateTab({
+    Name = "Avatar",
+    Icon = "rbxassetid://7072725530"
+})
+
+AvatarTab:Button({
+    Title = "Copiar Minha Skin",
+    Description = "Faz o alvo copiar sua skin",
+    Callback = function()
+        if TargetName then
+            SendChatMessage(";copymyskin " .. TargetName)
+        end
+    end
+})
+
+AvatarTab:Button({
+    Title = "Copiar Skin do Alvo",
+    Description = "Você copia a skin do alvo",
+    Callback = function()
+        if TargetName then
+            SendChatMessage(";copyplayerskin " .. TargetName)
+        end
+    end
+})
+
+-- Aba Chat
+local ChatTab = Window:CreateTab({
+    Name = "Chat",
+    Icon = "rbxassetid://7072726057"
+})
+
+ChatTab:Input({
+    Title = "Comando de Chat (;ch)",
+    Description = "Envia mensagem para usuários do script",
+    Placeholder = "Digite o comando...",
+    Callback = function(text)
+        if text and text ~= "" then
+            SendChatMessage(";ch " .. text)
+        end
+    end
+})
+
+ChatTab:Button({
+    Title = "Verificar Usuários",
+    Description = "Envia código de verificação para todos",
+    Callback = function()
+        VerificarUsuarios()
+    end
+})
+
+-- Aba Terror
+local TerrorTab = Window:CreateTab({
+    Name = "Terror",
+    Icon = "rbxassetid://7072726197"
+})
+
+TerrorTab:Button({
+    Title = "Jumpscare",
+    Description = "Aplica jumpscare no alvo",
+    Callback = function()
+        if TargetName then
+            SendChatMessage(";jumpscare " .. TargetName)
+            -- Implementação simples de jumpscare
+            local target = Players:FindFirstChild(TargetName)
+            if target and target.Character then
+                local head = target.Character:FindFirstChild("Head")
+                if head then
+                    local sc = Instance.new("ScreenGui", target.PlayerGui)
+                    local frame = Instance.new("Frame", sc)
+                    frame.Size = UDim2.fromScale(1,1)
+                    frame.BackgroundColor3 = Color3.new(1,1,1)
+                    frame.BackgroundTransparency = 1
+                    TweenService:Create(frame, TweenInfo.new(0.1), {BackgroundTransparency = 0}):Play()
+                    task.wait(0.1)
+                    TweenService:Create(frame, TweenInfo.new(0.3), {BackgroundTransparency = 1}):Play()
+                    task.wait(0.3)
+                    sc:Destroy()
+                end
+            end
+        end
+    end
+})
+
+TerrorTab:Button({
+    Title = "Backrooms",
+    Description = "Envia o alvo para as Backrooms",
+    Callback = function()
+        if TargetName then
+            SendChatMessage(";backrooms " .. TargetName)
+            BackroomsPlayer(TargetName)
+        end
+    end
+})
+
+-- Sistema de tags acima da cabeça
+local function createSpecialTag(player, tagText, color)
+    local function apply()
+        local char = player.Character
+        if not char then return end
+        local head = char:FindFirstChild("Head")
+        if not head then return end
+        
+        local old = head:FindFirstChild("SpecialTag")
+        if old then old:Destroy() end
+        
+        local gui = Instance.new("BillboardGui")
+        gui.Name = "SpecialTag"
+        gui.Size = UDim2.new(0, 200, 0, 60)
+        gui.StudsOffset = Vector3.new(0, 3.5, 0)
+        gui.AlwaysOnTop = true
+        gui.Adornee = head
+        gui.Parent = head
+        
+        -- Bolinha colorida
+        local ball = Instance.new("ImageLabel")
+        ball.Size = UDim2.new(0, 20, 0, 20)
+        ball.Position = UDim2.new(0.5, -10, 0, -25)
+        ball.BackgroundTransparency = 1
+        ball.Image = "rbxassetid://3570695787"
+        ball.ImageColor3 = color or Color3.fromRGB(255, 0, 0)
+        ball.Parent = gui
+        
+        -- Texto
+        local text = Instance.new("TextLabel")
+        text.Size = UDim2.new(1, 0, 1, 0)
+        text.BackgroundTransparency = 1
+        text.Text = tagText
+        text.TextColor3 = Color3.fromRGB(255, 255, 255)
+        text.Font = Enum.Font.GothamBold
+        text.TextScaled = true
+        text.TextStrokeTransparency = 0.2
+        text.TextStrokeColor3 = Color3.new(0, 0, 0)
+        text.Parent = gui
+    end
+    
+    apply()
+    player.CharacterAdded:Connect(function()
+        task.wait(0.5)
+        apply()
+    end)
+end
+
+-- Aplica tags aos autorizados
+for name, tag in pairs(getgenv().Autorizados) do
+    local p = Players:FindFirstChild(name)
+    if p then
+        local color = name == getgenv().HubOwner and Color3.fromRGB(255, 215, 0) or Color3.fromRGB(0, 162, 255)
+        createSpecialTag(p, tag, color)
+    end
+end
+
+Players.PlayerAdded:Connect(function(p)
+    if getgenv().Autorizados[p.Name] then
+        task.wait(1)
+        local color = p.Name == getgenv().HubOwner and Color3.fromRGB(255, 215, 0) or Color3.fromRGB(0, 162, 255)
+        createSpecialTag(p, getgenv().Autorizados[p.Name], color)
+    end
+end)
+
+-- Partículas de linhas vermelhas (efeito visual)
+spawn(function()
+    while wait(0.1) do
+        for i = 1, 5 do
+            local part = Instance.new("Part")
+            part.Size = Vector3.new(0.5, 0.5, math.random(5,15))
+            part.Position = LocalPlayer.Character and LocalPlayer.Character:FindFirstChild("HumanoidRootPart") and LocalPlayer.Character.HumanoidRootPart.Position + Vector3.new(math.random(-50,50), math.random(-30,30), math.random(-50,50)) or Vector3.new(0,0,0)
+            part.Anchored = true
+            part.CanCollide = false
+            part.Material = Enum.Material.Neon
+            part.Color = Color3.fromRGB(255, 0, 0)
+            part.Transparency = 0.8
+            part.Parent = workspace
+            Debris:AddItem(part, 2)
+        end
+    end
+end)
+
+-- Notificação de carregamento
+WindUI:Notification({
+    Title = "Tácito Hub",
+    Content = "Painel carregado com sucesso!",
+    Duration = 3
+})
